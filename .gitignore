@@ -1,0 +1,1 @@
+.envecho .next/echo node_modules/echo .DS_Storeecho *.logecho coverage/echo dist/

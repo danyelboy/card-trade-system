@@ -1,0 +1,289 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  CLIENTE
+}
+
+enum GameType {
+  MAGIC
+  YUGIOH
+  POKEMON
+  OTHER
+}
+
+enum Rarity {
+  COMMON
+  UNCOMMON
+  RARE
+  MYTHIC
+  SECRET
+  ULTRA
+  HOLOGRAPHIC
+}
+
+enum Condition {
+  MINT
+  NEAR_MINT
+  EXCELLENT
+  GOOD
+  LIGHT_PLAYED
+  PLAYED
+  POOR
+}
+
+enum TransactionType {
+  BUY
+  SELL
+  TRADE
+}
+
+enum TradeStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  COMPLETED
+}
+
+enum PointTransactionType {
+  EARN
+  SPEND
+  TRANSFER
+}
+
+enum SuggestionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(CLIENTE)
+  points    Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  inventories Inventory[]
+  transactions Transaction[]
+  tradesInitiated Trade[] @relation("TradeInitiator")
+  tradesReceived  Trade[] @relation("TradeReceiver")
+  eventRegistrations EventRegistration[]
+  pointTransactions PointTransaction[]
+  reviews Review[]
+  suggestions Suggestion[]
+  sessions Session[]
+  accounts Account[]
+}
+
+model Card {
+  id          String     @id @default(cuid())
+  name        String
+  game        GameType
+  edition     String
+  rarity      Rarity
+  condition   Condition
+  price       Float
+  stock       Int       @default(0)
+  imageUrl    String?
+  description String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  inventories Inventory[]
+  transactions Transaction[]
+  tradeItems TradeItem[]
+  reviews Review[]
+}
+
+model Product {
+  id          String     @id @default(cuid())
+  name        String
+  description String?
+  price       Float
+  stock       Int       @default(0)
+  imageUrl    String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  inventories Inventory[]
+  transactions Transaction[]
+  tradeItems TradeItem[]
+  reviews Review[]
+}
+
+model Inventory {
+  id        String  @id @default(cuid())
+  userId    String
+  cardId    String?
+  productId String?
+  quantity  Int    @default(1)
+
+  user    User    @relation(fields: [userId], references: [id])
+  card    Card?   @relation(fields: [cardId], references: [id])
+  product Product? @relation(fields: [productId], references: [id])
+
+  @@unique([userId, cardId])
+  @@unique([userId, productId])
+}
+
+model Transaction {
+  id        String          @id @default(cuid())
+  userId    String
+  type      TransactionType
+  cardId    String?
+  productId String?
+  quantity  Int            @default(1)
+  price     Float?
+  pointsUsed Int           @default(0)
+  createdAt DateTime       @default(now())
+
+  user    User    @relation(fields: [userId], references: [id])
+  card    Card?   @relation(fields: [cardId], references: [id])
+  product Product? @relation(fields: [productId], references: [id])
+}
+
+model Trade {
+  id          String     @id @default(cuid())
+  initiatorId String
+  receiverId  String
+  status      TradeStatus @default(PENDING)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  initiator User @relation("TradeInitiator", fields: [initiatorId], references: [id])
+  receiver  User @relation("TradeReceiver", fields: [receiverId], references: [id])
+
+  // Relations
+  items TradeItem[]
+}
+
+model TradeItem {
+  id        String  @id @default(cuid())
+  tradeId   String
+  cardId    String?
+  productId String?
+  quantity  Int    @default(1)
+  fromUserId String
+  toUserId   String
+
+  trade   Trade   @relation(fields: [tradeId], references: [id])
+  card    Card?   @relation(fields: [cardId], references: [id])
+  product Product? @relation(fields: [productId], references: [id])
+}
+
+model Event {
+  id             String   @id @default(cuid())
+  name           String
+  description    String?
+  date           DateTime
+  location       String?
+  maxParticipants Int?
+  entryFee       Int     @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  registrations EventRegistration[]
+}
+
+model EventRegistration {
+  id           String   @id @default(cuid())
+  userId       String
+  eventId      String
+  registeredAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+  event Event @relation(fields: [eventId], references: [id])
+
+  @@unique([userId, eventId])
+}
+
+model PointTransaction {
+  id          String              @id @default(cuid())
+  userId      String
+  type        PointTransactionType
+  amount      Int
+  description String?
+  createdAt   DateTime            @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  userId    String
+  cardId    String?
+  productId String?
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id])
+  card    Card?   @relation(fields: [cardId], references: [id])
+  product Product? @relation(fields: [productId], references: [id])
+}
+
+model Suggestion {
+  id          String          @id @default(cuid())
+  userId      String
+  title       String
+  description String
+  status      SuggestionStatus @default(PENDING)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+// NextAuth models
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
